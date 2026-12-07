@@ -61,6 +61,18 @@ function webcam_default_cameras(): array
             'kind' => 'iframe',
             'attribution' => 'Grand Rapids Public Museum · WMTA',
         ],
+        'grandrapids' => [
+            'name' => 'Grand Rapids',
+            'url' => 'https://api.wetmet.net/widgets/stream/frame.php?uid=0269b8e215b11836d3df7b75324030de',
+            'kind' => 'iframe',
+            'attribution' => 'WWMT News Channel 3',
+        ],
+        'chicago' => [
+            'name' => 'Chicago',
+            'url' => 'https://api.wetmet.net/widgets/stream/frame.php?uid=99361b73677ed595fba2111bb9df2b6e',
+            'kind' => 'iframe',
+            'attribution' => 'WMTA',
+        ],
         'grandhaven' => [
             'name' => 'Grand Haven Beach',
             'url' => 'https://www.earthcam.com/usa/michigan/grandhaven/lakemichigan/?cam=lakemichigan',
@@ -78,6 +90,36 @@ function webcam_default_cameras(): array
             'url' => 'https://stream.muskegonsurfcam.com/substream/stream.m3u8',
             'kind' => 'stream',
             'attribution' => 'Muskegon Surf Cam · Pere Marquette Beach',
+        ],
+        'collegeave' => [
+            'name' => 'College Avenue View',
+            'url' => 'https://streamingwebcams.mtu.edu:1935/rtplive/camera015.stream/playlist.m3u8',
+            'kind' => 'stream',
+            'attribution' => 'Michigan Technological University · Houghton',
+        ],
+        'detroitview1' => [
+            'name' => 'Detroit City Views 1',
+            'url' => 'https://v.cam.cronusc.com:7002/hls/detroitcityviews/index.m3u8',
+            'kind' => 'stream',
+            'attribution' => 'Cronus · Detroit skyline',
+        ],
+        'detroitview2' => [
+            'name' => 'Detroit City Views 2',
+            'url' => 'https://v.cam.cronusc.com:7002/hls/6904ecfa162c9/index.m3u8',
+            'kind' => 'stream',
+            'attribution' => 'Cronus · Detroit skyline',
+        ],
+        'detroitview3' => [
+            'name' => 'Detroit City Views 3',
+            'url' => 'https://v.cam.cronusc.com:7002/hls/69161d1142a06/index.m3u8',
+            'kind' => 'stream',
+            'attribution' => 'Cronus · Detroit skyline',
+        ],
+        'detroitriver' => [
+            'name' => 'Detroit River',
+            'url' => 'https://www.youtube.com/watch?v=1KG2FbTdUAM',
+            'kind' => 'iframe',
+            'attribution' => 'Dossin Great Lakes Museum',
         ],
     ];
 }
@@ -576,6 +618,13 @@ function webcam_http_context(string $url, ?string $referer = null): array
         $referer = 'https://share.earthcam.net/';
     } elseif ($referer === null && preg_match('#(^|\.)muskegonsurfcam\.com$#', $host)) {
         $referer = 'https://muskegonsurfcam.com/';
+    } elseif ($referer === null && preg_match('#(^|\.)mtu\.edu$#', $host)) {
+        $referer = 'https://www.mtu.edu/webcams/view/';
+    } elseif (preg_match('#(^|\.)cronusc\.com$#', $host)) {
+        $ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36';
+        if ($referer === null) {
+            $referer = 'https://cronusc.com/services/webcams/';
+        }
     }
 
     return ['ua' => $ua, 'referer' => $referer];
@@ -674,6 +723,8 @@ function webcam_hls_remote_allowed(string $url): bool
         || preg_match('#(^|\.)earthcam\.com$#', $host) === 1
         || preg_match('#(^|\.)earthcam\.net$#', $host) === 1
         || preg_match('#(^|\.)muskegonsurfcam\.com$#', $host) === 1
+        || preg_match('#(^|\.)mtu\.edu$#', $host) === 1
+        || preg_match('#(^|\.)cronusc\.com$#', $host) === 1
         || str_contains($host, 'amazonaws.com');
 }
 
@@ -734,22 +785,47 @@ function webcam_hls_pick_media_playlist(string $masterUrl, string $masterBody): 
     return $picked;
 }
 
+function webcam_hls_proxy_target(string $abs, string $camKey): string
+{
+    return 'webcam_hls.php?cam=' . rawurlencode(webcam_normalize_key($camKey))
+        . '&u=' . rawurlencode($abs);
+}
+
+/** Rewrite a playlist URI (a media line, or URI="..." inside a tag) through the local proxy. */
+function webcam_hls_rewrite_uri(string $ref, string $playlistUrl, string $camKey): ?string
+{
+    $abs = webcam_hls_absolute_url($playlistUrl, $ref);
+    if ($abs === null || !webcam_hls_remote_allowed($abs)) {
+        return null;
+    }
+
+    return webcam_hls_proxy_target($abs, $camKey);
+}
+
 function webcam_hls_rewrite_playlist(string $body, string $playlistUrl, string $camKey): string
 {
     $out = [];
     foreach (explode("\n", str_replace("\r", '', $body)) as $line) {
         $trim = trim($line);
-        if ($trim === '' || str_starts_with($trim, '#')) {
+        if ($trim === '') {
             $out[] = $line;
             continue;
         }
-        $abs = webcam_hls_absolute_url($playlistUrl, $trim);
-        if ($abs === null || !webcam_hls_remote_allowed($abs)) {
-            $out[] = $line;
+        if (str_starts_with($trim, '#')) {
+            // fMP4 playlists point the init segment at URI="file.mp4" inside a tag.
+            $out[] = preg_replace_callback(
+                '/URI="([^"]+)"/',
+                static function (array $m) use ($playlistUrl, $camKey): string {
+                    $proxied = webcam_hls_rewrite_uri($m[1], $playlistUrl, $camKey);
+
+                    return $proxied !== null ? 'URI="' . $proxied . '"' : $m[0];
+                },
+                $line
+            ) ?? $line;
             continue;
         }
-        $out[] = 'webcam_hls.php?cam=' . rawurlencode(webcam_normalize_key($camKey))
-            . '&u=' . rawurlencode($abs);
+        $proxied = webcam_hls_rewrite_uri($trim, $playlistUrl, $camKey);
+        $out[] = $proxied ?? $line;
     }
 
     return implode("\n", $out);
@@ -810,6 +886,8 @@ function webcam_hls_serve(string $camKey): void
         $type = 'application/octet-stream';
         if (str_contains($path, '.m3u8')) {
             $type = 'application/vnd.apple.mpegurl';
+        } elseif (preg_match('/\.(mp4|m4s|m4v)(\?|$)/', $path) === 1) {
+            $type = 'video/mp4';
         } elseif (preg_match('/\.(ts|mp2t)(\?|$)/', $path) === 1) {
             $type = 'video/mp2t';
         }

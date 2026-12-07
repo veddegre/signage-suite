@@ -231,13 +231,21 @@ $camJson['wetmetIframe'] = $wetmetIframe;
     return video;
   }
 
+  function embedFallbackUrl() {
+    const url = String(cam.streamIframe || '');
+    // A playlist URL is not a player page. Swapping the video for it leaves a blank frame.
+    if (/\.m3u8(?:[?#]|$)/i.test(url)) return '';
+    return url;
+  }
+
   function loadStream(playlistUrl, direct, opts) {
     if (!armed) return;
     opts = opts || {};
     const video = ensureVideoFrame();
+    const fallback = embedFallbackUrl();
     if (!video || !playlistUrl) {
       if (typeof opts.onGiveUp === 'function') opts.onGiveUp();
-      else if (cam.streamIframe) showStreamIframe(iframeBustUrl(cam.streamIframe));
+      else if (fallback) showStreamIframe(iframeBustUrl(fallback));
       return;
     }
     const lowEnd = isLowEndKiosk();
@@ -257,7 +265,7 @@ $camJson['wetmetIframe'] = $wetmetIframe;
           opts.onFatal(data);
           return;
         }
-        if (cam.streamIframe) showStreamIframe(iframeBustUrl(cam.streamIframe));
+        if (fallback) showStreamIframe(iframeBustUrl(fallback));
       });
       hlsPlayer.loadSource(direct ? playlistUrl : refreshImageSrc(playlistUrl));
       hlsPlayer.attachMedia(video);
@@ -266,7 +274,7 @@ $camJson['wetmetIframe'] = $wetmetIframe;
         video.play().catch(function () {
           if (!armed) return;
           if (typeof opts.onGiveUp === 'function') opts.onGiveUp();
-          else if (cam.streamIframe) showStreamIframe(iframeBustUrl(cam.streamIframe));
+          else if (fallback) showStreamIframe(iframeBustUrl(fallback));
         });
       });
       trackTimeout(function () {
@@ -275,7 +283,7 @@ $camJson['wetmetIframe'] = $wetmetIframe;
           opts.onStall();
           return;
         }
-        if (cam.streamIframe) showStreamIframe(iframeBustUrl(cam.streamIframe));
+        if (fallback) showStreamIframe(iframeBustUrl(fallback));
       }, lowEnd ? 18000 : 12000);
       return;
     }
@@ -284,12 +292,12 @@ $camJson['wetmetIframe'] = $wetmetIframe;
       video.play().catch(function () {
         if (!armed) return;
         if (typeof opts.onGiveUp === 'function') opts.onGiveUp();
-        else if (cam.streamIframe) showStreamIframe(iframeBustUrl(cam.streamIframe));
+        else if (fallback) showStreamIframe(iframeBustUrl(fallback));
       });
       return;
     }
     if (typeof opts.onGiveUp === 'function') opts.onGiveUp();
-    else if (cam.streamIframe) showStreamIframe(iframeBustUrl(cam.streamIframe));
+    else if (fallback) showStreamIframe(iframeBustUrl(fallback));
   }
 
   function runWetmet() {
