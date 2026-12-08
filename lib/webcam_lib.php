@@ -73,6 +73,30 @@ function webcam_default_cameras(): array
             'kind' => 'iframe',
             'attribution' => 'WMTA',
         ],
+        'chicagoskydeck' => [
+            'name' => 'Chicago Skydeck',
+            'url' => 'https://www.youtube.com/watch?v=W9ghgZD6Ugw',
+            'kind' => 'iframe',
+            'attribution' => 'EarthCam',
+        ],
+        'timessquare' => [
+            'name' => 'Times Square',
+            'url' => 'https://www.youtube.com/watch?v=ZxCeWQ3Lcig',
+            'kind' => 'iframe',
+            'attribution' => 'EarthCam · Times Square North',
+        ],
+        'washington' => [
+            'name' => 'Washington Monument',
+            'url' => 'https://www.youtube.com/watch?v=mG2gAWY_Guw',
+            'kind' => 'iframe',
+            'attribution' => 'EarthCam · Washington, D.C.',
+        ],
+        'mackinac' => [
+            'name' => 'Mackinac Bridge',
+            'url' => 'https://www.youtube.com/watch?v=Mf_qId_7mlM',
+            'kind' => 'iframe',
+            'attribution' => 'Riviera Motel · Mackinaw City',
+        ],
         'grandhaven' => [
             'name' => 'Grand Haven Beach',
             'url' => 'https://www.earthcam.com/usa/michigan/grandhaven/lakemichigan/?cam=lakemichigan',
@@ -90,6 +114,18 @@ function webcam_default_cameras(): array
             'url' => 'https://stream.muskegonsurfcam.com/substream/stream.m3u8',
             'kind' => 'stream',
             'attribution' => 'Muskegon Surf Cam · Pere Marquette Beach',
+        ],
+        'silversides' => [
+            'name' => 'USS Silversides',
+            'url' => 'https://api.wetmet.net/widgets/stream/frame.php?uid=75d6541617a2c940bd4d8a798aa35a69',
+            'kind' => 'iframe',
+            'attribution' => 'USS Silversides Submarine Museum · Muskegon · WMTA',
+        ],
+        'shipwreck' => [
+            'name' => 'Shipwreck Museum',
+            'url' => 'https://api.wetmet.net/widgets/stream/frame.php?uid=977a312d5da91e21bc63f295c0b12cc7',
+            'kind' => 'iframe',
+            'attribution' => 'Great Lakes Shipwreck Museum · Whitefish Point · WMTA',
         ],
         'collegeave' => [
             'name' => 'College Avenue View',
