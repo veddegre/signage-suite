@@ -109,6 +109,24 @@ function webcam_default_cameras(): array
             'kind' => 'stream',
             'attribution' => 'EarthCam · Hilton Anaheim',
         ],
+        'wrigleyville' => [
+            'name' => 'Wrigleyville',
+            'url' => 'https://www.earthcam.com/usa/illinois/chicago/wrigleyville/?cam=wrigleyville',
+            'kind' => 'stream',
+            'attribution' => 'EarthCam · Chicago',
+        ],
+        'wrigleyfield' => [
+            'name' => 'Wrigley Field',
+            'url' => 'https://www.earthcam.com/usa/illinois/chicago/wrigleyfield/?cam=wrigleyfield_hd',
+            'kind' => 'stream',
+            'attribution' => 'EarthCam · Chicago',
+        ],
+        'midway' => [
+            'name' => 'Midway Airport',
+            'url' => 'https://www.earthcam.com/usa/illinois/chicago/midwayairport/?cam=midwayairport',
+            'kind' => 'stream',
+            'attribution' => 'EarthCam · Chicago',
+        ],
         'muskegon' => [
             'name' => 'Muskegon Surf Cam',
             'url' => 'https://stream.muskegonsurfcam.com/substream/stream.m3u8',
