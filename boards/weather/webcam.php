@@ -235,6 +235,8 @@ $camJson['wetmetIframe'] = $wetmetIframe;
     const url = String(cam.streamIframe || '');
     // A playlist URL is not a player page. Swapping the video for it leaves a blank frame.
     if (/\.m3u8(?:[?#]|$)/i.test(url)) return '';
+    // SkylineWebcams pages send X-Frame-Options: SAMEORIGIN, so the iframe is blank.
+    if (/skylinewebcams\.com/i.test(url)) return '';
     return url;
   }
 

@@ -67,6 +67,12 @@ function webcam_default_cameras(): array
             'kind' => 'iframe',
             'attribution' => 'WWMT News Channel 3',
         ],
+        'thornapple' => [
+            'name' => 'Thornapple River',
+            'url' => 'https://www.skylinewebcams.com/en/webcam/united-states/michigan/grand-rapids/thornapple-river.html',
+            'kind' => 'stream',
+            'attribution' => 'SkylineWebcams · Grand Rapids',
+        ],
         'chicago' => [
             'name' => 'Chicago',
             'url' => 'https://api.wetmet.net/widgets/stream/frame.php?uid=99361b73677ed595fba2111bb9df2b6e',
@@ -315,6 +321,49 @@ function webcam_earthcam_dotcom_stream_url(string $pageUrl): ?string
     return webcam_validate_url($stream);
 }
 
+/** Public SkylineWebcams cam page. The player page cannot be framed. */
+function webcam_is_skylinewebcams_page_url(string $url): bool
+{
+    $parts = parse_url(trim($url));
+    if (!is_array($parts)) {
+        return false;
+    }
+    $host = strtolower((string)($parts['host'] ?? ''));
+    if (!preg_match('#(^|\.)skylinewebcams\.com$#', $host)) {
+        return false;
+    }
+    $path = (string)($parts['path'] ?? '');
+    if (preg_match('#\.m3u8$#i', $path)) {
+        return false;
+    }
+
+    return preg_match('#/webcam/.+\.html$#i', $path) === 1;
+}
+
+/**
+ * Signed HLS playlist for a SkylineWebcams page. The token in the page changes
+ * on each fetch, so callers resolve it again instead of storing it.
+ */
+function webcam_skylinewebcams_stream_url(string $pageUrl): ?string
+{
+    if (!webcam_is_skylinewebcams_page_url($pageUrl)) {
+        return null;
+    }
+    $pageUrl = webcam_validate_url($pageUrl);
+    if ($pageUrl === null) {
+        return null;
+    }
+    $html = webcam_http_get($pageUrl, 15, true, $pageUrl);
+    if ($html === null) {
+        return null;
+    }
+    if (!preg_match('/source:\s*"livee\.m3u8\?a=([A-Za-z0-9_-]+)"/', $html, $m)) {
+        return null;
+    }
+
+    return webcam_validate_url('https://hd-auth.skylinewebcams.com/live.m3u8?a=' . $m[1]);
+}
+
 /** Client token from a share.earthcam.net viewer URL (includes trailing punctuation such as !). */
 function webcam_earthcam_share_token(string $url): ?string
 {
@@ -447,6 +496,9 @@ function webcam_detect_kind(string $url): string
         return 'stream';
     }
     if (webcam_is_earthcam_dotcom_page_url($url)) {
+        return 'stream';
+    }
+    if (webcam_is_skylinewebcams_page_url($url)) {
         return 'stream';
     }
     if (webcam_is_stream_frame_url($url)) {
@@ -761,6 +813,9 @@ function webcam_stream_playlist_url(string $streamFrameUrl): ?string
     if (webcam_is_earthcam_dotcom_page_url($streamFrameUrl)) {
         return webcam_earthcam_dotcom_stream_url($streamFrameUrl);
     }
+    if (webcam_is_skylinewebcams_page_url($streamFrameUrl)) {
+        return webcam_skylinewebcams_stream_url($streamFrameUrl);
+    }
     $html = webcam_http_get($streamFrameUrl);
     if ($html === null) {
         return null;
@@ -797,6 +852,7 @@ function webcam_hls_remote_allowed(string $url): bool
         || preg_match('#(^|\.)muskegonsurfcam\.com$#', $host) === 1
         || preg_match('#(^|\.)mtu\.edu$#', $host) === 1
         || preg_match('#(^|\.)cronusc\.com$#', $host) === 1
+        || preg_match('#(^|\.)skylinewebcams\.com$#', $host) === 1
         || str_contains($host, 'amazonaws.com');
 }
 
@@ -1083,6 +1139,21 @@ function webcam_apply_earthcam_dotcom_defaults(array $entry, string $key): array
     return $entry;
 }
 
+/** SkylineWebcams pages use proxied HLS (signed playlist parsed from the page). */
+function webcam_apply_skylinewebcams_defaults(array $entry, string $key): array
+{
+    $url = (string)($entry['url'] ?? '');
+    if (!webcam_is_skylinewebcams_page_url($url)) {
+        return $entry;
+    }
+    $kind = (string)($entry['kind'] ?? '');
+    if ($kind === '' || $kind === 'auto' || $kind === 'iframe') {
+        $entry['kind'] = 'stream';
+    }
+
+    return $entry;
+}
+
 /** EarthCam share links use the live iframe embed (not proxied stills). */
 function webcam_apply_earthcam_iframe_defaults(array $entry, string $key): array
 {
@@ -1185,6 +1256,7 @@ function webcam_registry(): array
                 $entry = webcam_apply_grpm_defaults($entry, $key);
                 $entry = webcam_apply_grandhaven_defaults($entry, $key);
                 $entry = webcam_apply_earthcam_dotcom_defaults($entry, $key);
+                $entry = webcam_apply_skylinewebcams_defaults($entry, $key);
                 $out[$key] = webcam_apply_earthcam_iframe_defaults($entry, $key);
             }
         }
@@ -1202,6 +1274,7 @@ function webcam_registry(): array
         if (is_array($entry)) {
             $entry = webcam_apply_grandhaven_defaults($entry, (string)$key);
             $entry = webcam_apply_earthcam_dotcom_defaults($entry, (string)$key);
+            $entry = webcam_apply_skylinewebcams_defaults($entry, (string)$key);
             $out[$key] = webcam_apply_earthcam_iframe_defaults($entry, (string)$key);
         }
     }
@@ -1452,6 +1525,9 @@ function webcam_probe_uses_hls(string $url, string $kind): bool
         return true;
     }
     if (webcam_is_earthcam_dotcom_page_url($url)) {
+        return true;
+    }
+    if (webcam_is_skylinewebcams_page_url($url)) {
         return true;
     }
     if ($kind === 'stream' || webcam_is_ant_media_play_url($url)) {
