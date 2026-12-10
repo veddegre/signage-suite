@@ -127,6 +127,24 @@ function webcam_default_cameras(): array
             'kind' => 'stream',
             'attribution' => 'EarthCam · Chicago',
         ],
+        'fieldmuseum' => [
+            'name' => 'Field Museum',
+            'url' => 'https://www.earthcam.com/usa/illinois/chicago/field/?cam=fieldmuseum',
+            'kind' => 'stream',
+            'attribution' => 'EarthCam · Chicago',
+        ],
+        'lincolnpark' => [
+            'name' => 'Lincoln Park',
+            'url' => 'https://api.wetmet.net/widgets/stream/frame.php?uid=448e55eb0d46c5ebe138148ce6eea36a',
+            'kind' => 'iframe',
+            'attribution' => 'FOX 32 Chicago · 2800 Lake Shore Drive',
+        ],
+        'chicagoriver' => [
+            'name' => 'Chicago River',
+            'url' => 'https://api.wetmet.net/widgets/stream/frame.php?uid=21ea1ed73c15cdeef86c7c7e8dfad8e1',
+            'kind' => 'iframe',
+            'attribution' => 'FOX 32 Chicago',
+        ],
         'muskegon' => [
             'name' => 'Muskegon Surf Cam',
             'url' => 'https://stream.muskegonsurfcam.com/substream/stream.m3u8',
