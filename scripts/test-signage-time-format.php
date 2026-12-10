@@ -24,4 +24,12 @@ assert(str_contains($expr, 'new Date().toLocaleTimeString'), 'now maps to new Da
 assert(str_contains($expr, '{timeZone: tz}'), 'timezone js object');
 assert(!str_contains($expr, '{{'), 'no double-brace js syntax error');
 
+$_SERVER['SCRIPT_NAME'] = '/webcam.php';
+$_GET['screen'] = 'soc1';
+$tick = signage_clock_tick_script('clock', 'America/Detroit');
+assert(str_contains($tick, 'toLocaleTimeString'), 'clock tick still formats the time');
+assert(str_contains($tick, '/clocktemp.php?screen=soc1'), 'clock tick loads this display temperature');
+assert(str_contains($tick, '\\u00b0') || str_contains($tick, '°'), 'temperature includes a degree sign');
+assert(!str_contains($tick, '{{'), 'clock tick has no double-brace js syntax error');
+
 echo "signage time format tests OK\n";

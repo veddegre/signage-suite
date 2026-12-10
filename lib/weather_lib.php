@@ -62,6 +62,53 @@ function weather_json_cached(string $url, string $cacheKey, int $cacheTtl): ?arr
     return null;
 }
 
+function weather_units_imperial(): bool
+{
+    return strtolower(trim((string)cfg('index.UNITS', 'imperial'))) !== 'metric';
+}
+
+/**
+ * Current temperature for a sign location, rounded to the weather board's units.
+ * Uses OpenWeatherMap when that key is set so it matches the weather board,
+ * and Open-Meteo otherwise.
+ */
+function weather_current_temperature(float $lat, float $lon): ?int
+{
+    if ($lat < -90.0 || $lat > 90.0 || $lon < -180.0 || $lon > 180.0) {
+        return null;
+    }
+    $imperial = weather_units_imperial();
+    $units = $imperial ? 'imperial' : 'metric';
+    $ttl = max(60, (int)cfg('index.CACHE_TTL', 600));
+    $apiKey = trim((string)cfg('index.OWM_API_KEY', ''));
+    if ($apiKey !== '' && $apiKey !== 'PUT-YOUR-OPENWEATHERMAP-KEY-HERE') {
+        $cacheId = sprintf('%F_%F_%s', $lat, $lon, $units);
+        $current = weather_json_cached(
+            weather_owm_url('weather', $lat, $lon, $units, $apiKey),
+            'owm_current_' . $cacheId,
+            $ttl
+        );
+        if (is_array($current) && isset($current['main']['temp']) && is_numeric($current['main']['temp'])) {
+            return (int)round((float)$current['main']['temp']);
+        }
+    }
+
+    $omUnit = $imperial ? 'fahrenheit' : 'celsius';
+    $url = sprintf(
+        'https://api.open-meteo.com/v1/forecast?latitude=%F&longitude=%F&current=temperature_2m&temperature_unit=%s',
+        $lat,
+        $lon,
+        $omUnit
+    );
+    $data = weather_json_cached($url, 'om_current_' . sprintf('%F_%F_%s', $lat, $lon, $omUnit), $ttl);
+    $temp = is_array($data) ? ($data['current']['temperature_2m'] ?? null) : null;
+    if (!is_numeric($temp)) {
+        return null;
+    }
+
+    return (int)round((float)$temp);
+}
+
 function weather_owm_url(string $endpoint, float $lat, float $lon, string $units, string $apiKey): string
 {
     return sprintf(

@@ -117,25 +117,64 @@ function signage_dt_format_datetime(\DateTimeInterface $dt, string $dateFormat, 
     return $dt->format(trim($dateFormat) . $sep . signage_time_format_php_for($screen));
 }
 
-/** Reusable JS IIFE for a wall clock element. */
+/** Screen whose location the corner temperature should follow. */
+function signage_clock_temp_screen(?string $screen = null): string
+{
+    if ($screen !== null && trim($screen) !== '') {
+        return trim($screen);
+    }
+    if (isset($_GET['screen']) && trim((string)$_GET['screen']) !== '') {
+        return trim((string)$_GET['screen']);
+    }
+
+    return 'main';
+}
+
+/** Same-origin URL for the current temperature at a display's location. */
+function signage_clock_temp_url(?string $screen = null): string
+{
+    $dir = rtrim(str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/'))), '/');
+    $base = ($dir !== '' && $dir !== '.') ? $dir : '';
+
+    return $base . '/clocktemp.php?screen=' . rawurlencode(signage_clock_temp_screen($screen));
+}
+
+/** Reusable JS IIFE for a wall clock element, with the location temperature beside the time. */
 function signage_clock_tick_script(string $elementId = 'clock', ?string $timezone = null, ?string $screen = null): string
 {
     $id = json_encode($elementId);
     $opts = signage_js_clock_options_json(null, $screen);
     $tzJs = $timezone !== null && $timezone !== '' ? json_encode($timezone) : 'null';
+    $tempUrl = json_encode(signage_clock_temp_url($screen));
 
     return <<<JS
 (function () {
   const tz = {$tzJs};
   const opts = {$opts};
+  const tempUrl = {$tempUrl};
   if (tz) opts.timeZone = tz;
+  let tempLabel = '';
   function tick() {
     const el = document.getElementById({$id});
     if (!el) return;
-    el.textContent = new Date().toLocaleTimeString(undefined, opts);
+    el.style.whiteSpace = 'nowrap';
+    const time = new Date().toLocaleTimeString(undefined, opts);
+    el.textContent = tempLabel ? (time + '\\u00a0\\u00a0' + tempLabel) : time;
+  }
+  function loadTemp() {
+    fetch(tempUrl, { cache: 'no-store', credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (!j || typeof j.temp !== 'number' || !isFinite(j.temp)) return;
+        tempLabel = Math.round(j.temp) + '\\u00b0';
+        tick();
+      })
+      .catch(function () {});
   }
   tick();
   setInterval(tick, 1000);
+  loadTemp();
+  setInterval(loadTemp, 10 * 60 * 1000);
 })();
 JS;
 }
