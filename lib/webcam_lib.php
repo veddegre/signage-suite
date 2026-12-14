@@ -1615,7 +1615,7 @@ function webcam_probe_url(string $url, string $kind = 'iframe'): bool
 /**
  * @return array{online:bool,skip_rotation:bool,embed_configured:bool}
  */
-function webcam_url_status(string $url, string $kind = 'iframe', bool $forceProbe = false): array
+function webcam_url_status(string $url, string $kind = 'iframe', bool $forceProbe = false, bool $cacheOnly = false): array
 {
     $url = webcam_validate_url($url);
     if ($url === null) {
@@ -1628,6 +1628,21 @@ function webcam_url_status(string $url, string $kind = 'iframe', bool $forceProb
 
     $cache = webcam_status_read_cache($url);
     $now = time();
+    if ($cacheOnly) {
+        $lastProbe = $cache['last_probe'];
+        $fresh = $lastProbe !== null && ($now - (int)$lastProbe) < webcam_probe_ttl_sec();
+        $lastOk = $cache['last_ok'];
+        $lastFail = $cache['last_fail'];
+        $lastProbeOk = $lastOk !== null && ($lastFail === null || $lastOk > $lastFail);
+        // Unknown or stale: keep the camera in rotation. Probing here blocks the kiosk shell.
+        $online = !$fresh || $lastProbeOk;
+
+        return [
+            'online' => $online,
+            'skip_rotation' => !$online,
+            'embed_configured' => true,
+        ];
+    }
     $needsProbe = $forceProbe
         || ($cache['last_probe'] ?? null) === null
         || ($now - (int)$cache['last_probe']) >= webcam_probe_ttl_sec();
@@ -1680,7 +1695,7 @@ function webcam_parse_cam_from_rotation_url(string $url): string
     return (string)(array_key_first(webcam_registry()) ?? '');
 }
 
-function webcam_skip_rotation(?string $rotationUrl = null, bool $forceProbe = true): bool
+function webcam_skip_rotation(?string $rotationUrl = null, bool $forceProbe = true, bool $cacheOnly = false): bool
 {
     if ($rotationUrl !== null && webcam_rotation_url_is_retired($rotationUrl)) {
         return true;
@@ -1697,7 +1712,7 @@ function webcam_skip_rotation(?string $rotationUrl = null, bool $forceProbe = tr
         return true;
     }
 
-    return webcam_url_status((string)$entry['url'], (string)($entry['kind'] ?? 'iframe'), $forceProbe)['skip_rotation'];
+    return webcam_url_status((string)$entry['url'], (string)($entry['kind'] ?? 'iframe'), $forceProbe, $cacheOnly)['skip_rotation'];
 }
 
 /** @deprecated */

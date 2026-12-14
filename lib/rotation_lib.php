@@ -2040,7 +2040,7 @@ function rotation_page_url_is_splunk_panels(string $url): bool
 }
 
 /** Whether a playlist URL is omitted from rotation for seasonal/offline auto-skip (lake, sports, webcam). */
-function rotation_page_seasonal_skip(string $url, string $screen = 'main', bool $forceWebcamProbe = true): bool
+function rotation_page_seasonal_skip(string $url, string $screen = 'main', bool $forceWebcamProbe = true, bool $liveNetwork = true): bool
 {
     $url = trim($url);
     if ($url === '') {
@@ -2050,6 +2050,9 @@ function rotation_page_seasonal_skip(string $url, string $screen = 'main', bool 
         return true;
     }
     if (rotation_page_url_is_lake($url)) {
+        if (!$liveNetwork) {
+            return false;
+        }
         $lib = __DIR__ . '/lake_lib.php';
         if (!is_file($lib)) {
             return false;
@@ -2059,6 +2062,9 @@ function rotation_page_seasonal_skip(string $url, string $screen = 'main', bool 
         return lake_buoy_skip_rotation();
     }
     if (rotation_page_url_is_sports($url)) {
+        if (!$liveNetwork) {
+            return false;
+        }
         $lib = __DIR__ . '/sports_lib.php';
         if (!is_file($lib)) {
             return false;
@@ -2074,7 +2080,7 @@ function rotation_page_seasonal_skip(string $url, string $screen = 'main', bool 
         }
         require_once $lib;
 
-        return webcam_skip_rotation($url, $forceWebcamProbe);
+        return webcam_skip_rotation($url, $liveNetwork && $forceWebcamProbe, !$liveNetwork);
     }
     if (preg_match('~(?:^|/)announce\.php$~i', (string)(parse_url($url, PHP_URL_PATH) ?? ''))) {
         $lib = __DIR__ . '/announce_lib.php';
@@ -2090,13 +2096,13 @@ function rotation_page_seasonal_skip(string $url, string $screen = 'main', bool 
 }
 
 /** @return list<array<string,mixed>> Active pages for the rotation shell (url set, dwell > 0, not skipped). */
-function rotation_screen_active_pages(string $screen = 'main', bool $applySeasonalSkip = true, bool $forceWebcamProbe = true): array
+function rotation_screen_active_pages(string $screen = 'main', bool $applySeasonalSkip = true, bool $forceWebcamProbe = true, bool $liveNetwork = true): array
 {
     static $cache = [];
 
     require_once __DIR__ . '/slides_lib.php';
     $screen = rotation_normalize_screen_key($screen);
-    $cacheKey = $screen . "\0" . ($applySeasonalSkip ? '1' : '0') . "\0" . ($forceWebcamProbe ? '1' : '0');
+    $cacheKey = $screen . "\0" . ($applySeasonalSkip ? '1' : '0') . "\0" . ($forceWebcamProbe ? '1' : '0') . "\0" . ($liveNetwork ? '1' : '0');
     if (array_key_exists($cacheKey, $cache)) {
         return $cache[$cacheKey];
     }
@@ -2140,7 +2146,7 @@ function rotation_screen_active_pages(string $screen = 'main', bool $applySeason
 
     $cache[$cacheKey] = array_values(array_filter(
         $effective,
-        static function ($p) use ($activeFiles, $hasSlideEntries, $screen, $applySeasonalSkip, $forceWebcamProbe) {
+        static function ($p) use ($activeFiles, $hasSlideEntries, $screen, $applySeasonalSkip, $forceWebcamProbe, $liveNetwork) {
             if (!is_array($p)
                 || trim((string)($p['url'] ?? '')) === ''
                 || rotation_page_dwell($p) <= 0
@@ -2153,7 +2159,7 @@ function rotation_screen_active_pages(string $screen = 'main', bool $applySeason
             }
             $file = slide_rotation_parse_file($url);
             if ($file === null) {
-                if ($applySeasonalSkip && rotation_page_seasonal_skip($url, $screen, $forceWebcamProbe)) {
+                if ($applySeasonalSkip && rotation_page_seasonal_skip($url, $screen, $forceWebcamProbe, $liveNetwork)) {
                     return false;
                 }
                 if (!signage_profile_rotation_url_allowed($url)) {
@@ -2200,7 +2206,7 @@ function rotation_config_revision(string $screen = 'main'): string
 
             return trim((string)($p['url'] ?? ''));
         },
-        rotation_screen_active_pages($screen, true, false)
+        rotation_screen_active_pages($screen, true, false, false)
     )));
     $blob = json_encode([
         'mtime' => $mtime,
@@ -2253,7 +2259,7 @@ function rotation_screen_runtime(string $screen = 'main'): array
         'playlist_source' => rotation_screen_playlist_source($screen),
         'similar_screens' => rotation_similar_screen_keys($screen),
         'timezone' => rotation_timezone(),
-        'pages' => rotation_pages_labeled(rotation_screen_active_pages($screen)),
+        'pages' => rotation_pages_labeled(rotation_screen_active_pages($screen, true, false, false)),
         'shuffle' => $settings['shuffle'] && !$settings['weighted'],
         'weighted' => $settings['weighted'],
         'show_ticker' => rotation_screen_ticker_enabled($screen),
