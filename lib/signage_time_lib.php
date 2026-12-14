@@ -154,12 +154,48 @@ function signage_clock_tick_script(string $elementId = 'clock', ?string $timezon
   const tempUrl = {$tempUrl};
   if (tz) opts.timeZone = tz;
   let tempLabel = '';
+  let fittedText = null;
+  function overflowPx(el) {
+    let over = el.scrollWidth - el.clientWidth;
+    const parent = el.parentElement;
+    if (parent) {
+      const pcs = getComputedStyle(parent);
+      const parentRight = parent.getBoundingClientRect().right
+        - (parseFloat(pcs.paddingRight) || 0)
+        - (parseFloat(pcs.borderRightWidth) || 0);
+      over = Math.max(over, el.getBoundingClientRect().right - parentRight);
+    }
+    const board = el.closest('.board');
+    if (board) {
+      over = Math.max(over, el.getBoundingClientRect().right - board.getBoundingClientRect().right + 4);
+    }
+    return over;
+  }
+  function fitClock(el) {
+    el.style.fontSize = '';
+    const natural = parseFloat(getComputedStyle(el).fontSize) || 0;
+    if (natural < 8 || el.clientWidth < 8) return false;
+    const min = Math.max(28, natural * 0.5);
+    let size = natural;
+    for (let i = 0; i < 8; i++) {
+      const over = overflowPx(el);
+      if (over <= 1) return true;
+      const width = Math.max(el.scrollWidth, 1);
+      size = Math.max(min, size * ((width - over) / width) * 0.98);
+      el.style.fontSize = size.toFixed(1) + 'px';
+      if (size <= min + 0.5) return true;
+    }
+    return true;
+  }
   function tick() {
     const el = document.getElementById({$id});
     if (!el) return;
     el.style.whiteSpace = 'nowrap';
+    el.style.minWidth = '0';
     const time = new Date().toLocaleTimeString(undefined, opts);
-    el.textContent = tempLabel ? (time + '\\u00a0\\u00a0' + tempLabel) : time;
+    const text = tempLabel ? (time + '\\u00a0\\u00a0' + tempLabel) : time;
+    if (el.textContent !== text) el.textContent = text;
+    if (fittedText !== text && fitClock(el)) fittedText = text;
   }
   function loadTemp() {
     fetch(tempUrl, { cache: 'no-store', credentials: 'same-origin' })
@@ -167,6 +203,7 @@ function signage_clock_tick_script(string $elementId = 'clock', ?string $timezon
       .then(function (j) {
         if (!j || typeof j.temp !== 'number' || !isFinite(j.temp)) return;
         tempLabel = Math.round(j.temp) + '\\u00b0';
+        fittedText = null;
         tick();
       })
       .catch(function () {});
@@ -175,6 +212,12 @@ function signage_clock_tick_script(string $elementId = 'clock', ?string $timezon
   setInterval(tick, 1000);
   loadTemp();
   setInterval(loadTemp, 10 * 60 * 1000);
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () {
+      fittedText = null;
+      tick();
+    });
+  }
 })();
 JS;
 }

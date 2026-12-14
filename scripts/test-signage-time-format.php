@@ -30,6 +30,7 @@ $tick = signage_clock_tick_script('clock', 'America/Detroit');
 assert(str_contains($tick, 'toLocaleTimeString'), 'clock tick still formats the time');
 assert(str_contains($tick, '/clocktemp.php?screen=soc1'), 'clock tick loads this display temperature');
 assert(str_contains($tick, '\\u00b0') || str_contains($tick, '°'), 'temperature includes a degree sign');
+assert(str_contains($tick, 'scrollWidth'), 'clock shrinks when time and temperature overflow');
 assert(!str_contains($tick, '{{'), 'clock tick has no double-brace js syntax error');
 
 echo "signage time format tests OK\n";
