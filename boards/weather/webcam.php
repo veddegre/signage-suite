@@ -53,12 +53,17 @@ $wetmetIframe = $available && webcam_stream_prefers_iframe_embed($cam);
 $iframeEmbed = $available && !$usesImage && !$usesStream && !$wetmetIframe;
 $camJson['earthcamWarmup'] = $earthcamIframeWarmup;
 $camJson['wetmetIframe'] = $wetmetIframe;
+$unavailableName = trim((string)$cam['name']);
+$unavailableKey = trim((string)$cam['key']);
+if ($unavailableName === '' || strcasecmp($unavailableName, 'Not available') === 0) {
+    $unavailableName = $unavailableKey !== '' ? $unavailableKey : 'This webcam';
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title><?= h($available ? (string)$cam['name'] : TITLE) ?></title>
+<title><?= h($available ? (string)$cam['name'] : $unavailableName) ?></title>
 <?= signage_theme_fonts_head_html() ?>
 <?php if ($usesStream && is_file(dirname(__DIR__, 2) . '/' . webcam_hls_js_url())): ?>
 <script src="<?= h(webcam_hls_js_url()) ?>"></script>
@@ -125,12 +130,14 @@ $camJson['wetmetIframe'] = $wetmetIframe;
   <?php endif; ?>
   <?php else: ?>
   <div class="empty">
-    <h2>Webcam not available</h2>
+    <h2><?= h($unavailableName) ?> is not available</h2>
+    <?php if ($unavailableKey !== ''): ?>
+    <p><code>webcam.php?cam=<?= h($unavailableKey) ?></code></p>
+    <?php endif; ?>
     <?php if ($usesStream && trim((string)$cam['url']) !== ''): ?>
-    <p>This camera&rsquo;s live stream is offline or stale at the source
-       (<?= h((string)$cam['name']) ?>).
+    <p>This camera&rsquo;s live stream is offline or stale at the source.
        Add a working feed under admin → <strong>Webcam</strong>, or pick another quick-add entry in <strong>Rotation</strong>.</p>
-    <?php else: ?>
+    <?php elseif ($unavailableKey === ''): ?>
     <p>Add cameras in admin → <strong>Webcam</strong>, then add each feed to rotation separately —
        e.g. <code>webcam.php?cam=grpm</code>, <code>webcam.php?cam=grandhaven</code>, <code>webcam.php?cam=muskegon</code>.</p>
     <?php endif; ?>
